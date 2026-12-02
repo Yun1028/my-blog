@@ -1,0 +1,59 @@
+---
+title: "Franka Cube Pick-and-Place"
+pubDate: 2026-09-01
+description: "A Franka manipulation project that learns to place a red cube on a blue cube from randomized positions."
+summary: "IK-generated training data for a randomized cube pick-and-place task."
+status: "completed"
+coverImage: "/projects/franka-pick-and-place/cover.jpg"
+showCoverOnDetail: false
+tags: ["Franka", "Robotic Manipulation", "Inverse Kinematics", "Imitation Learning", "Isaac Sim"]
+---
+
+import ProjectVideoGallery from '../../../components/ProjectVideoGallery.astro';
+
+## Videos
+
+<ProjectVideoGallery
+  videos={[
+    {
+      type: 'local',
+      src: 'home-slides/franka-arm.mp4',
+      title: 'Franka Pick-and-Place',
+    },
+    {
+      type: 'youtube',
+      src: 'https://www.youtube.com/embed/9CWOJXz03V0',
+      title: 'Pick-and-Place Experiment',
+    },
+  ]}
+/>
+
+---
+
+## Overview
+
+This project explores a cube pick-and-place task using a Franka robotic arm. The goal is to pick up a **red cube** and place it on top of a **blue cube**.
+
+Both cubes are initialized at randomized positions. This requires the robot to handle different object and target locations rather than repeating a motion for one fixed arrangement.
+
+## Training Data with Inverse Kinematics
+
+I created the training data directly using **inverse kinematics (IK)**. IK was used to calculate the robot joint configurations needed to move the end effector toward the red cube, grasp it, and carry it to the blue cube.
+
+The generated demonstrations provide examples across randomized cube positions, allowing the learned policy to practice the same task under varying initial conditions.
+
+## Task
+
+1. Detect the randomized position of the red cube
+2. Move the Franka end effector to the cube
+3. Grasp and lift the red cube
+4. Move toward the randomized blue cube position
+5. Place the red cube on top of the blue cube
+
+## Stack
+
+- Franka robotic arm
+- Isaac Sim
+- Inverse kinematics
+- Demonstration data generation
+- Robot manipulation learning

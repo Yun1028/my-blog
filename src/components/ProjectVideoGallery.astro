@@ -11,13 +11,14 @@ interface Props {
 
 const { videos } = Astro.props;
 const BASE = import.meta.env.BASE_URL;
+const columnCount = Math.min(videos.length, 3);
 
 function localVideoSrc(src: string) {
   return `${BASE}${src.replace(/^\/+/, '').replace(/^public\//, '')}`;
 }
 ---
 
-<div class="project-video-grid">
+<div class="project-video-grid" style={`--video-columns:${columnCount}`}>
   {videos.map((video) => (
     <figure class="project-video-card">
       <div class="project-video-frame">
@@ -50,7 +51,7 @@ function localVideoSrc(src: string) {
 <style>
   .project-video-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--video-columns), minmax(0, 1fr));
     gap: 18px;
   }
 
