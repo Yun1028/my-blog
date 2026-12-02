@@ -1,0 +1,62 @@
+---
+title: "Humanoid Locomotion"
+pubDate: 2026-12-02
+description: "Training a Unitree H1 humanoid with reinforcement learning to walk, run, recover from falls, and climb stairs."
+summary: "A hands-on reinforcement learning project for versatile humanoid locomotion in Isaac Sim."
+status: "ongoing"
+coverImage: "/projects/humanoid-locomotion/stair-cover.jpg"
+tags: ["Reinforcement Learning", "Humanoid", "Unitree H1", "Isaac Sim", "Isaac Lab", "PPO"]
+---
+
+import ProjectVideo from '../../../components/ProjectVideo.astro';
+
+## Videos
+
+### Stair Locomotion
+
+<ProjectVideo
+  src="home-slides/stair_updown.mp4"
+  title="Unitree H1 stair locomotion"
+/>
+
+### Get-Up Recovery
+
+<ProjectVideo
+  src="home-slides/getup_success.mp4"
+  title="Unitree H1 get-up recovery"
+/>
+
+---
+
+## Overview
+
+This project explores versatile humanoid control through reinforcement learning. The goal is to build and test policies that allow a humanoid robot to perform a range of fundamental movements, including walking, running, recovering from a fallen state, and climbing stairs.
+
+Rather than focusing on a single benchmark, the project is designed as a hands-on study of the full humanoid reinforcement learning workflow: understanding the robot, constructing simulation environments, defining observations and actions, shaping rewards, training policies, and evaluating the resulting behaviors.
+
+## Robot: Unitree H1
+
+The project uses the **Unitree H1**, a full-size electric humanoid robot. Its articulated lower body and floating-base dynamics make it a useful platform for studying balance, locomotion, whole-body coordination, and recovery behaviors.
+
+The work focuses on how the H1's body structure, joint configuration, physical properties, and control limits affect policy learning. Understanding the robot model is treated as a core part of the project rather than only as a simulation setup step.
+
+## Stack
+
+- Unitree H1
+- Isaac Sim / Isaac Lab
+- Reinforcement Learning
+- PPO
+- PyTorch
+
+## Goals
+
+- Understand the Unitree H1 model and its control characteristics
+- Train stable walking and running policies
+- Develop recovery behavior from fallen states
+- Train stair-climbing and stair-descending locomotion
+- Compare reward design and training strategies across different skills
+- Build practical experience with end-to-end humanoid reinforcement learning
+
+## Current Scope
+
+The current experiments cover stair locomotion and get-up recovery. Walking, running, and additional whole-body skills will be organized and documented as the project develops.
