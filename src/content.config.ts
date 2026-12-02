@@ -13,6 +13,7 @@ const projects = defineCollection({
     summary: z.string().optional(),
     status: z.enum(['ongoing', 'completed']).default('ongoing'),
     coverImage: z.string().optional(),
+    showCoverOnDetail: z.boolean().default(true),
     tags: z.array(z.string()).default([]),
   }),
 });

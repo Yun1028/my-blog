@@ -40,7 +40,7 @@ const coverSrc = withBase(project.data.coverImage);
   <h1>{project.data.title}</h1>
   <p class="muted">{project.data.description}</p>
 
-  {coverSrc && (
+  {coverSrc && project.data.showCoverOnDetail && (
     <img
       src={coverSrc}
       alt={`${project.data.title} cover image`}
