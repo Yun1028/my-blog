@@ -1,0 +1,70 @@
+---
+title: "OpenVLA LIBERO Manipulation"
+pubDate: 2026-12-06
+description: "Fine-tuning and evaluating OpenVLA on language-conditioned robot manipulation tasks in the LIBERO MuJoCo environment."
+summary: "An OpenVLA-OFT project for multi-task visuomotor manipulation with language instructions."
+status: "ongoing"
+coverImage: "/projects/openvla-libero/cover.jpg"
+showCoverOnDetail: false
+tags: ["OpenVLA", "Vision-Language-Action", "LIBERO", "MuJoCo", "Robot Manipulation", "LoRA"]
+---
+
+import ProjectVideoGallery from '../../../components/ProjectVideoGallery.astro';
+
+## Showcase
+
+<ProjectVideoGallery
+  videos={[
+    {
+      type: 'local',
+      src: 'home-slides/openvla-libero.mp4',
+      title: 'Six OpenVLA Manipulation Rollouts',
+    },
+  ]}
+/>
+
+---
+
+## Overview
+
+This project explores language-conditioned robot manipulation using **OpenVLA** in the **LIBERO** simulation benchmark. OpenVLA receives visual observations and a natural-language instruction, then predicts robot actions for completing the requested task.
+
+The showcase combines six successful rollouts in a single view. Five are visually distinct LIBERO-10 tasks selected for controlled training and evaluation, while the sixth is a separate task-40 rollout from the broader exposure experiment.
+
+## Model and Inputs
+
+The current pipeline follows the OpenVLA-OFT style and uses:
+
+- A primary workspace camera
+- A wrist-mounted camera
+- Robot proprioceptive state
+- Natural-language task instructions
+- Eight-step action chunks with seven action dimensions per step
+- LoRA fine-tuning of the OpenVLA model
+
+## Data Pipeline
+
+Training uses regenerated RLDS data with observations recorded before each action. No-op transitions are removed during dataset generation, and actions use the normalization and gripper conventions expected by the OpenVLA-OFT pipeline.
+
+The five-task showcase subset contains:
+
+- 5 language-conditioned manipulation tasks
+- 191 demonstrations
+- 50,734 transitions
+- 49,397 valid action windows
+
+The selected tasks include operating a stove, placing objects in drawers and baskets, moving a mug into a microwave, and arranging mugs on plates.
+
+## Evaluation
+
+The 40k checkpoint failed the five selected episode-0 trials under both the legacy and corrected preprocessing paths. After an additional training phase, the 45k checkpoint completed all five selected trials using the corrected preprocessing pipeline.
+
+These rollouts demonstrate a clear checkpoint improvement for the selected examples. Since each task was evaluated only once in this showcase, the result is presented as a qualitative demonstration rather than a statistically stable success rate.
+
+## Goals
+
+- Build a consistent OpenVLA training and simulation pipeline
+- Study language-conditioned multi-task manipulation
+- Align camera, proprioception, action, and prompt conventions between training and evaluation
+- Compare performance across checkpoints and task exposure levels
+- Expand evaluation beyond individual showcase rollouts
