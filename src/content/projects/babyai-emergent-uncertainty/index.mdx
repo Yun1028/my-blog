@@ -34,7 +34,59 @@ My question was:
 
 Rather than defining the desired uncertainty in advance, this project asks whether such a signal can emerge from the final action objective alone.
 
-## Independent Action Modules
+## Stage 1: Directly Supervised Action-Error Scoring
+
+My earlier approach explicitly defined what uncertainty should mean. For an eight-step action chunk, I scored whether each selected action disagreed with the expert action:
+
+$$
+e_{i,k}
+=
+\mathbf{1}
+\left[
+\operatorname{argmax}_{a}\,z_{i,k,a}
+\neq
+a_k^*
+\right].
+$$
+
+The scalar target was the valid-step error rate of the selected chunk:
+
+$$
+u_i^*
+=
+\frac{
+\sum_{k=1}^{H}m_k e_{i,k}
+}{
+\sum_{k=1}^{H}m_k
+},
+\qquad H=8,
+$$
+
+where $m_k$ masks padding at the end of an episode. A scalar head then learned this score with binary cross-entropy:
+
+$$
+\mathcal{L}_{\mathrm{unc}}
+=
+\operatorname{BCEWithLogits}(q_i,u_i^*).
+$$
+
+At rollout time, four independently initialized models evaluated the same state, and the model with the lowest predicted score supplied the next action chunk:
+
+$$
+i^*=\operatorname{argmin}_i \hat u_i,
+\qquad
+A_{\mathrm{exec}}=A_{i^*}.
+$$
+
+This approach was not ineffective. At 50K, the four models reached first-action error AUROC values of $0.798$, $0.806$, $0.798$, and $0.807$. At 40K, uncertainty routing achieved $63.81\%$ rollout success, compared with a $55.48\%$ member average and a $59.05\%$ best member. However, the advantage was not stable: at 48K, routing reached $63.33\%$, above the $60.24\%$ member average but below the $65.71\%$ best member.
+
+The result showed that explicit action-error scoring could be learned and could sometimes improve routing. It also motivated a different question: if I stop assigning the scalar's meaning, will a useful scalar still emerge when its only purpose is to help produce the correct final action?
+
+## Stage 2: Emergent Scalar from the Final Action Objective
+
+The second experiment deliberately leaves the scalar undefined. A small fusion layer receives very little information—only each member's selected action chunk and one scalar—and is trained to recover the expert action. The scalar is therefore not guaranteed to be the uncertainty estimate I originally wanted. It may become an action-reliability cue, a compact communication code, or a mixture of both. The experiment asks whether that unconstrained one-dimensional channel acquires useful meaning and whether any of that meaning is related to uncertainty.
+
+### Independent Action Modules
 
 I jointly train four action modules with identical architectures and data, but independent parameters and initialization. For module $i$,
 
@@ -53,9 +105,9 @@ $$
 
 Here, $x$ contains the same observation, history, and language instruction for every module. $A_i$ is the complete eight-action chunk selected by the module, while $s_i$ is a single unrestricted scalar generated from the hidden state that produced that action.
 
-No uncertainty label, error target, success label, OOD label, or preferred scalar direction is supplied.
+No uncertainty label, error target, success label, or preferred scalar direction is supplied.
 
-## Fusion Without Access to the Original Input
+### Fusion from Highly Compressed Inputs
 
 The fusion network cannot see the environment observation, language instruction, module hidden states, or full action probability distributions. It receives only the four selected action chunks and their paired scalars:
 
@@ -73,6 +125,8 @@ where $\operatorname{sg}(\cdot)$ denotes stop-gradient.
 
 This design forces the fusion network to reason from the proposed decisions themselves. It can use agreement, disagreement, cross-step action structure, and the learned scalars. It is not restricted to selecting one module, so it may also produce an action that none of the modules proposed directly.
 
+Each action module has approximately $21.18$ million parameters, while each fusion network has approximately $1.59$ million. The complete experiment has $87.90$ million parameters. The fusion network is therefore small relative to the four policies and receives only a deliberately compressed view of their decisions.
+
 For each sample, every $(A_i,s_i)$ pair is randomly permuted as one unit during training. This prevents the fusion network from relying on a fixed module order:
 
 $$
@@ -81,7 +135,7 @@ $$
 \left[(A_{\pi(1)},s_{\pi(1)}),\ldots,(A_{\pi(4)},s_{\pi(4)})\right].
 $$
 
-## Training Objective and Gradient Path
+### Training Objective and Gradient Path
 
 Each module independently learns the same expert action target $A^*$:
 
@@ -130,7 +184,7 @@ $$
 
 The intended role of $s_i$ is therefore not post-hoc scoring. It is a one-dimensional signal formed inside the same representation that produced the action.
 
-## Action-Only Control
+### Action-Only Control
 
 To isolate the contribution of the scalar, I train a matched fusion baseline with the scalar removed:
 
@@ -156,37 +210,41 @@ $$
 
 This separates information already present in the four action proposals from information added by the learned scalar channel.
 
-## 84K Offline Validation
+## Learning Progress
 
-The offline evaluation used 25,106 fixed validation anchors over 50 tasks.
+The first phase used the original learning rate of $3\times10^{-4}$. From the 40K checkpoint onward, I continued training with one-quarter of the action-module learning rate and one-half of the scalar/fusion learning rate. Offline validation used the same 25,106 anchors over 50 tasks at every checkpoint. Rollout evaluation used 21 tasks, 10 fixed episodes per task, greedy action chunks, and execution length $K=3$.
 
-| Output | Macro Accuracy | Cross-Entropy |
-| --- | ---: | ---: |
-| Individual-module average | 89.91% | 0.455 |
-| Best individual module (E3) | 91.77% | 0.363 |
-| Action-only fusion | 91.51% | **0.330** |
-| Scalar fusion | **91.68%** | 0.436 |
+To keep the comparison compact, each result cell follows the same order:
 
-Scalar fusion improved accuracy by only $0.17$ percentage points over action-only fusion. Its cross-entropy was worse, so the scalar did not make the full probability output uniformly better calibrated or more stable.
+> **member average / best member / action-only fusion / scalar fusion**
 
-## 84K Fixed-Seed Rollouts
+### Phase 1 — Original Learning Rate ($3\times10^{-4}$)
 
-The rollout evaluation used 21 tasks, 10 fixed episodes per task, greedy action chunks, and execution length $K=3$.
+| Step | Offline Validation Accuracy (%) | Fixed-Seed Rollout Success (%) |
+| ---: | :--- | :--- |
+| 4K | 66.56 / 67.47 / 67.60 / **67.68** | 14.76 / 20.48 / 14.76 / **16.67** |
+| 12K | 76.14 / 77.39 / 77.63 / **77.95** | 39.40 / 47.62 / 39.05 / **44.29** |
+| 20K | 81.48 / 83.02 / 83.15 / **83.45** | 59.05 / 63.33 / 64.29 / **67.62** |
+| 28K | 85.83 / 87.73 / 87.69 / **88.21** | 75.00 / **81.43** / 80.00 / 80.95 |
+| 36K | 87.71 / 89.89 / 89.69 / **90.16** | 78.21 / 82.86 / **84.29** / 83.81 |
+| 40K | 88.16 / **90.38** / 90.01 / **90.38** | 77.62 / 83.33 / **85.24** / 83.33 |
 
-| Output | Success Rate |
-| --- | ---: |
-| E0 | 86.19% |
-| E1 | 81.90% |
-| E2 | 82.38% |
-| E3 | **88.10%** |
-| Individual-module average | 84.64% |
-| Action-only fusion | 86.67% |
-| Scalar fusion | **88.10%** |
-| Episode oracle | 93.81% |
+### Phase 2 — Reduced Learning Rates after 40K
 
-Scalar fusion improved success by $1.43$ percentage points over action-only fusion and by $3.46$ points over the individual average. It matched the best individual module, but did not exceed it.
+| Step | Offline Validation Accuracy (%) | Fixed-Seed Rollout Success (%) |
+| ---: | :--- | :--- |
+| 48K | 88.37 / 90.47 / 90.25 / **90.71** | 80.95 / 86.67 / 85.24 / **87.14** |
+| 56K | 88.89 / 90.89 / 90.80 / **91.00** | 80.95 / 85.24 / **86.67** / 86.19 |
+| 64K | 89.37 / **91.34** / 91.09 / **91.34** | 82.74 / 86.67 / **89.05** / 88.10 |
+| 72K | 89.63 / 91.53 / 91.33 / **91.58** | 84.05 / **88.57** / 87.62 / 86.67 |
+| 80K | 89.83 / **91.65** / 91.47 / 91.61 | 84.17 / 89.05 / 89.05 / **90.00** |
+| 84K | 89.91 / **91.77** / 91.51 / 91.68 | 84.64 / **88.10** / 86.67 / **88.10** |
 
-The episode oracle is important: if I select a successful member after observing the outcome, the ensemble reaches $93.81\%$. This is not a deployable policy, but it shows that the independently initialized modules contain complementary behavior that the learned fusion has not fully exploited.
+Scalar fusion improved offline accuracy over action-only fusion through most checkpoints, but did not win every rollout checkpoint. Its validation cross-entropy was lower early in training—$0.876$ versus $0.942$ at 4K and $0.483$ versus $0.507$ at 20K—but became higher later: $0.436$ versus $0.330$ at 84K. The scalar therefore did not provide uniformly better probability quality.
+
+The scalar did not win at every checkpoint. It was most useful early and at selected later checkpoints, while action-only fusion was stronger at others. At 84K, scalar fusion improved success by $1.43$ percentage points over action-only fusion and by $3.46$ points over the member average, but only matched the best individual module.
+
+The episode oracle is important: if I select a successful member after observing the outcome, the ensemble reaches $93.81\%$. This is not a deployable policy, but it shows that independently initialized modules contain complementary behavior that the learned fusion has not fully exploited.
 
 ## Did the Scalars Become Self-Assessment Signals?
 
@@ -237,7 +295,7 @@ It does **not** yet show that:
 ## Next Experiments
 
 - Repeat the experiment across multiple initialization and data seeds.
-- Test whether scalar semantics transfer to held-out task families and OOD environments.
+- Test whether scalar semantics transfer to held-out task families.
 - Compare learned fusion against a parameter- and compute-matched larger single policy.
 - Intervene on, permute, or remove scalars at inference time to measure causal contribution.
 - Use leave-one-member-out analysis to estimate which proposal influenced each fused action.
