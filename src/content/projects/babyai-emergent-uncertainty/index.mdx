@@ -9,6 +9,7 @@ tags: ["BabyAI", "MiniGrid", "Uncertainty", "Self-Assessment", "Ensemble", "Beha
 ---
 
 import ProjectVideoGallery from '../../../components/ProjectVideoGallery.astro';
+import ExperimentProgressTable from '../../../components/ExperimentProgressTable.astro';
 
 ## Showcase
 
@@ -214,31 +215,31 @@ This separates information already present in the four action proposals from inf
 
 The first phase used the original learning rate of $3\times10^{-4}$. From the 40K checkpoint onward, I continued training with one-quarter of the action-module learning rate and one-half of the scalar/fusion learning rate. Offline validation used the same 25,106 anchors over 50 tasks at every checkpoint. Rollout evaluation used 21 tasks, 10 fixed episodes per task, greedy action chunks, and execution length $K=3$.
 
-To keep the comparison compact, each result cell follows the same order:
+<ExperimentProgressTable
+  phase="Phase 1 — Original learning rate"
+  learningRate="All trainable paths: 3e-4"
+  rows={[
+    { step: '4K', validation: { memberAverage: 66.56, bestMember: 67.47, actionOnly: 67.60, scalarFusion: 67.68 }, rollout: { memberAverage: 14.76, bestMember: 20.48, actionOnly: 14.76, scalarFusion: 16.67 } },
+    { step: '12K', validation: { memberAverage: 76.14, bestMember: 77.39, actionOnly: 77.63, scalarFusion: 77.95 }, rollout: { memberAverage: 39.40, bestMember: 47.62, actionOnly: 39.05, scalarFusion: 44.29 } },
+    { step: '20K', validation: { memberAverage: 81.48, bestMember: 83.02, actionOnly: 83.15, scalarFusion: 83.45 }, rollout: { memberAverage: 59.05, bestMember: 63.33, actionOnly: 64.29, scalarFusion: 67.62 } },
+    { step: '28K', validation: { memberAverage: 85.83, bestMember: 87.73, actionOnly: 87.69, scalarFusion: 88.21 }, rollout: { memberAverage: 75.00, bestMember: 81.43, actionOnly: 80.00, scalarFusion: 80.95 } },
+    { step: '36K', validation: { memberAverage: 87.71, bestMember: 89.89, actionOnly: 89.69, scalarFusion: 90.16 }, rollout: { memberAverage: 78.21, bestMember: 82.86, actionOnly: 84.29, scalarFusion: 83.81 } },
+    { step: '40K', validation: { memberAverage: 88.16, bestMember: 90.38, actionOnly: 90.01, scalarFusion: 90.38 }, rollout: { memberAverage: 77.62, bestMember: 83.33, actionOnly: 85.24, scalarFusion: 83.33 } },
+  ]}
+/>
 
-> **member average / best member / action-only fusion / scalar fusion**
-
-### Phase 1 — Original Learning Rate ($3\times10^{-4}$)
-
-| Step | Offline Validation Accuracy (%) | Fixed-Seed Rollout Success (%) |
-| ---: | :--- | :--- |
-| 4K | 66.56 / 67.47 / 67.60 / **67.68** | 14.76 / 20.48 / 14.76 / **16.67** |
-| 12K | 76.14 / 77.39 / 77.63 / **77.95** | 39.40 / 47.62 / 39.05 / **44.29** |
-| 20K | 81.48 / 83.02 / 83.15 / **83.45** | 59.05 / 63.33 / 64.29 / **67.62** |
-| 28K | 85.83 / 87.73 / 87.69 / **88.21** | 75.00 / **81.43** / 80.00 / 80.95 |
-| 36K | 87.71 / 89.89 / 89.69 / **90.16** | 78.21 / 82.86 / **84.29** / 83.81 |
-| 40K | 88.16 / **90.38** / 90.01 / **90.38** | 77.62 / 83.33 / **85.24** / 83.33 |
-
-### Phase 2 — Reduced Learning Rates after 40K
-
-| Step | Offline Validation Accuracy (%) | Fixed-Seed Rollout Success (%) |
-| ---: | :--- | :--- |
-| 48K | 88.37 / 90.47 / 90.25 / **90.71** | 80.95 / 86.67 / 85.24 / **87.14** |
-| 56K | 88.89 / 90.89 / 90.80 / **91.00** | 80.95 / 85.24 / **86.67** / 86.19 |
-| 64K | 89.37 / **91.34** / 91.09 / **91.34** | 82.74 / 86.67 / **89.05** / 88.10 |
-| 72K | 89.63 / 91.53 / 91.33 / **91.58** | 84.05 / **88.57** / 87.62 / 86.67 |
-| 80K | 89.83 / **91.65** / 91.47 / 91.61 | 84.17 / 89.05 / 89.05 / **90.00** |
-| 84K | 89.91 / **91.77** / 91.51 / 91.68 | 84.64 / **88.10** / 86.67 / **88.10** |
+<ExperimentProgressTable
+  phase="Phase 2 — Reduced learning rates after 40K"
+  learningRate="Action modules: 7.5e-5 · Scalar/fusion: 1.5e-4"
+  rows={[
+    { step: '48K', validation: { memberAverage: 88.37, bestMember: 90.47, actionOnly: 90.25, scalarFusion: 90.71 }, rollout: { memberAverage: 80.95, bestMember: 86.67, actionOnly: 85.24, scalarFusion: 87.14 } },
+    { step: '56K', validation: { memberAverage: 88.89, bestMember: 90.89, actionOnly: 90.80, scalarFusion: 91.00 }, rollout: { memberAverage: 80.95, bestMember: 85.24, actionOnly: 86.67, scalarFusion: 86.19 } },
+    { step: '64K', validation: { memberAverage: 89.37, bestMember: 91.34, actionOnly: 91.09, scalarFusion: 91.34 }, rollout: { memberAverage: 82.74, bestMember: 86.67, actionOnly: 89.05, scalarFusion: 88.10 } },
+    { step: '72K', validation: { memberAverage: 89.63, bestMember: 91.53, actionOnly: 91.33, scalarFusion: 91.58 }, rollout: { memberAverage: 84.05, bestMember: 88.57, actionOnly: 87.62, scalarFusion: 86.67 } },
+    { step: '80K', validation: { memberAverage: 89.83, bestMember: 91.65, actionOnly: 91.47, scalarFusion: 91.61 }, rollout: { memberAverage: 84.17, bestMember: 89.05, actionOnly: 89.05, scalarFusion: 90.00 } },
+    { step: '84K', validation: { memberAverage: 89.91, bestMember: 91.77, actionOnly: 91.51, scalarFusion: 91.68 }, rollout: { memberAverage: 84.64, bestMember: 88.10, actionOnly: 86.67, scalarFusion: 88.10 } },
+  ]}
+/>
 
 Scalar fusion improved offline accuracy over action-only fusion through most checkpoints, but did not win every rollout checkpoint. Its validation cross-entropy was lower early in training—$0.876$ versus $0.942$ at 4K and $0.483$ versus $0.507$ at 20K—but became higher later: $0.436$ versus $0.330$ at 84K. The scalar therefore did not provide uniformly better probability quality.
 

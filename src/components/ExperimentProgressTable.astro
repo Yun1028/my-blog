@@ -1,0 +1,256 @@
+---
+interface Metrics {
+  memberAverage: number;
+  bestMember: number;
+  actionOnly: number;
+  scalarFusion: number;
+}
+
+interface ResultRow {
+  step: string;
+  validation: Metrics;
+  rollout: Metrics;
+}
+
+interface Props {
+  phase: string;
+  learningRate: string;
+  rows: ResultRow[];
+}
+
+const { phase, learningRate, rows } = Astro.props;
+
+const bestValue = (metrics: Metrics) =>
+  Math.max(
+    metrics.memberAverage,
+    metrics.bestMember,
+    metrics.actionOnly,
+    metrics.scalarFusion,
+  );
+
+const formatPercent = (value: number) => `${value.toFixed(2)}%`;
+---
+
+<section class="results-card">
+  <header class="results-header">
+    <h3>{phase}</h3>
+    <span>{learningRate}</span>
+  </header>
+
+  <div class="table-scroll">
+    <table aria-label={`${phase} validation and rollout results`}>
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Step</th>
+          <th scope="col" rowspan="2">Evaluation</th>
+          <th scope="colgroup" colspan="2" class="member-group">Individual policies</th>
+          <th scope="colgroup" colspan="2" class="fusion-group">Fusion outputs</th>
+        </tr>
+        <tr>
+          <th scope="col">Member avg.</th>
+          <th scope="col">Best member</th>
+          <th scope="col" class="action-only">Action-only</th>
+          <th scope="col" class="scalar-fusion">Scalar fusion</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const validationBest = bestValue(row.validation);
+          const rolloutBest = bestValue(row.rollout);
+
+          return (
+            <>
+              <tr class="step-start">
+                <th scope="rowgroup" rowspan="2" class="step-cell">{row.step}</th>
+                <th scope="row" class="metric-cell">Offline validation accuracy</th>
+                <td class:list={{ best: row.validation.memberAverage === validationBest }}>
+                  {formatPercent(row.validation.memberAverage)}
+                </td>
+                <td class:list={{ best: row.validation.bestMember === validationBest }}>
+                  {formatPercent(row.validation.bestMember)}
+                </td>
+                <td class:list={['action-only', { best: row.validation.actionOnly === validationBest }]}>
+                  {formatPercent(row.validation.actionOnly)}
+                </td>
+                <td class:list={['scalar-fusion', { best: row.validation.scalarFusion === validationBest }]}>
+                  {formatPercent(row.validation.scalarFusion)}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" class="metric-cell">Fixed-seed rollout success</th>
+                <td class:list={{ best: row.rollout.memberAverage === rolloutBest }}>
+                  {formatPercent(row.rollout.memberAverage)}
+                </td>
+                <td class:list={{ best: row.rollout.bestMember === rolloutBest }}>
+                  {formatPercent(row.rollout.bestMember)}
+                </td>
+                <td class:list={['action-only', { best: row.rollout.actionOnly === rolloutBest }]}>
+                  {formatPercent(row.rollout.actionOnly)}
+                </td>
+                <td class:list={['scalar-fusion', { best: row.rollout.scalarFusion === rolloutBest }]}>
+                  {formatPercent(row.rollout.scalarFusion)}
+                </td>
+              </tr>
+            </>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="results-note">Bold indicates the best result in each evaluation row.</p>
+</section>
+
+<style>
+  .results-card {
+    margin: 1.4rem 0 2rem;
+    overflow: hidden;
+    border: 1px solid #34415f;
+    border-radius: 16px;
+    background: #0d142b;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.22);
+  }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid #34415f;
+    background: linear-gradient(135deg, #18223f, #111933);
+  }
+
+  .results-header h3 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: 1.12rem;
+  }
+
+  .results-header span {
+    padding: 0.28rem 0.65rem;
+    border: 1px solid #3f5f8f;
+    border-radius: 999px;
+    background: #17294a;
+    color: #bfdbfe;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 790px;
+    border-collapse: collapse;
+    color: #dbe4f3;
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+
+  th,
+  td {
+    padding: 0.7rem 0.75rem;
+    border-right: 1px solid #273451;
+    border-bottom: 1px solid #273451;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th:last-child,
+  td:last-child {
+    border-right: 0;
+  }
+
+  thead th {
+    background: #151e39;
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  thead tr:first-child th {
+    text-align: center;
+  }
+
+  .member-group {
+    background: #18213c;
+  }
+
+  .fusion-group {
+    background: #172b4d;
+    color: #bfdbfe;
+  }
+
+  .step-start > * {
+    border-top: 2px solid #3a4869;
+  }
+
+  tbody tr:first-child > * {
+    border-top: 0;
+  }
+
+  .step-cell {
+    background: #151e39;
+    color: #f8fafc;
+    font-size: 0.92rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .metric-cell {
+    min-width: 190px;
+    color: #cbd5e1;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .action-only {
+    background: rgba(96, 165, 250, 0.07);
+  }
+
+  .scalar-fusion {
+    background: rgba(45, 212, 191, 0.1);
+  }
+
+  thead .action-only {
+    color: #bfdbfe;
+  }
+
+  thead .scalar-fusion {
+    color: #99f6e4;
+  }
+
+  td.best {
+    color: #ffffff;
+    font-weight: 800;
+  }
+
+  td.scalar-fusion.best {
+    color: #5eead4;
+  }
+
+  .results-note {
+    margin: 0;
+    padding: 0.65rem 1.1rem;
+    background: #111933;
+    color: #94a3b8;
+    font-size: 0.76rem;
+  }
+
+  @media (max-width: 720px) {
+    .results-header {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .results-header span {
+      white-space: normal;
+    }
+  }
+</style>
