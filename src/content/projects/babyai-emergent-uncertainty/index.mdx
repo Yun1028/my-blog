@@ -1,0 +1,246 @@
+---
+title: "Emergent Scalar Self-Assessment in BabyAI"
+pubDate: 2026-12-20
+description: "A label-free experiment asking whether independent action modules can learn a one-dimensional internal signal that helps combine their decisions."
+summary: "Four independently initialized BabyAI policies jointly learn action chunks and an unsupervised scalar communication channel for action fusion."
+status: "ongoing"
+coverImage: "/projects/babyai-emergent-uncertainty/cover.jpg"
+tags: ["BabyAI", "MiniGrid", "Uncertainty", "Self-Assessment", "Ensemble", "Behavior Cloning"]
+---
+
+import ProjectVideoGallery from '../../../components/ProjectVideoGallery.astro';
+
+## Showcase
+
+<ProjectVideoGallery
+  videos={[
+    {
+      type: 'local',
+      src: 'home-slides/babyai-emergent-uncertainty.mp4',
+      title: 'Six Successful 84K Scalar-Fusion Rollouts',
+    },
+  ]}
+/>
+
+The video shows six fixed-seed BabyAI rollouts from the 84K checkpoint. I selected episodes whose tasks were genuinely long rather than episodes made long by unnecessary wandering. Their model trajectories were close to BabyAI expert-bot trajectories: 152/152, 159/147, 136/136, 122/122, 101/107, and 98/98 model/expert steps.
+
+## Research Question
+
+I wanted to study self-assessment without assigning a predefined uncertainty target. The signal should be formed around the action chunk the policy actually chose and should remain relevant when immediate action correctness and long-horizon task completion are not the same thing.
+
+My question was:
+
+> Can a policy produce an internal signal about the reliability of the action it actually chose, especially when local action plausibility and long-horizon success are not the same thing?
+
+Rather than defining the desired uncertainty in advance, this project asks whether such a signal can emerge from the final action objective alone.
+
+## Independent Action Modules
+
+I jointly train four action modules with identical architectures and data, but independent parameters and initialization. For module $i$,
+
+$$
+h_i = F_i(x),
+\qquad
+z_i = H_i^{\mathrm{act}}(h_i),
+$$
+
+$$
+A_i = \operatorname{argmax}(z_i),
+\qquad
+s_i = H_i^{\mathrm{scalar}}(h_i),
+\qquad s_i \in \mathbb{R}.
+$$
+
+Here, $x$ contains the same observation, history, and language instruction for every module. $A_i$ is the complete eight-action chunk selected by the module, while $s_i$ is a single unrestricted scalar generated from the hidden state that produced that action.
+
+No uncertainty label, error target, success label, OOD label, or preferred scalar direction is supplied.
+
+## Fusion Without Access to the Original Input
+
+The fusion network cannot see the environment observation, language instruction, module hidden states, or full action probability distributions. It receives only the four selected action chunks and their paired scalars:
+
+$$
+\hat A_{\mathrm{scalar}}
+=
+G\!\left(
+\operatorname{sg}(A_1), s_1,
+\ldots,
+\operatorname{sg}(A_4), s_4
+\right),
+$$
+
+where $\operatorname{sg}(\cdot)$ denotes stop-gradient.
+
+This design forces the fusion network to reason from the proposed decisions themselves. It can use agreement, disagreement, cross-step action structure, and the learned scalars. It is not restricted to selecting one module, so it may also produce an action that none of the modules proposed directly.
+
+For each sample, every $(A_i,s_i)$ pair is randomly permuted as one unit during training. This prevents the fusion network from relying on a fixed module order:
+
+$$
+\left[(A_1,s_1),\ldots,(A_4,s_4)\right]
+\xrightarrow{\ \pi\ }
+\left[(A_{\pi(1)},s_{\pi(1)}),\ldots,(A_{\pi(4)},s_{\pi(4)})\right].
+$$
+
+## Training Objective and Gradient Path
+
+Each module independently learns the same expert action target $A^*$:
+
+$$
+\mathcal{L}_{\mathrm{individual}}
+=
+\frac{1}{4}
+\sum_{i=1}^{4}
+\operatorname{CE}(z_i,A^*).
+$$
+
+The scalar-conditioned fusion output learns the same target:
+
+$$
+\mathcal{L}_{\mathrm{scalar}}
+=
+\operatorname{CE}(\hat A_{\mathrm{scalar}},A^*),
+$$
+
+$$
+\mathcal{L}_{\mathrm{total}}
+=
+\mathcal{L}_{\mathrm{individual}}
++
+\lambda_{\mathrm{fusion}}
+\mathcal{L}_{\mathrm{scalar}}.
+$$
+
+The detached discrete actions block the direct gradient path from fusion to each action head:
+
+$$
+\mathcal{L}_{\mathrm{scalar}}
+\not\rightarrow A_i
+\not\rightarrow H_i^{\mathrm{act}}.
+$$
+
+The scalar path remains trainable:
+
+$$
+\mathcal{L}_{\mathrm{scalar}}
+\rightarrow G
+\rightarrow s_i
+\rightarrow H_i^{\mathrm{scalar}}
+\rightarrow h_i.
+$$
+
+The intended role of $s_i$ is therefore not post-hoc scoring. It is a one-dimensional signal formed inside the same representation that produced the action.
+
+## Action-Only Control
+
+To isolate the contribution of the scalar, I train a matched fusion baseline with the scalar removed:
+
+$$
+\hat A_{\mathrm{action}}
+=
+G_{0}\!\left(
+\operatorname{sg}(A_1),0,
+\ldots,
+\operatorname{sg}(A_4),0
+\right).
+$$
+
+The key comparison is therefore
+
+$$
+\Delta_{\mathrm{scalar}}
+=
+\operatorname{Performance}(\hat A_{\mathrm{scalar}})
+-
+\operatorname{Performance}(\hat A_{\mathrm{action}}).
+$$
+
+This separates information already present in the four action proposals from information added by the learned scalar channel.
+
+## 84K Offline Validation
+
+The offline evaluation used 25,106 fixed validation anchors over 50 tasks.
+
+| Output | Macro Accuracy | Cross-Entropy |
+| --- | ---: | ---: |
+| Individual-module average | 89.91% | 0.455 |
+| Best individual module (E3) | 91.77% | 0.363 |
+| Action-only fusion | 91.51% | **0.330** |
+| Scalar fusion | **91.68%** | 0.436 |
+
+Scalar fusion improved accuracy by only $0.17$ percentage points over action-only fusion. Its cross-entropy was worse, so the scalar did not make the full probability output uniformly better calibrated or more stable.
+
+## 84K Fixed-Seed Rollouts
+
+The rollout evaluation used 21 tasks, 10 fixed episodes per task, greedy action chunks, and execution length $K=3$.
+
+| Output | Success Rate |
+| --- | ---: |
+| E0 | 86.19% |
+| E1 | 81.90% |
+| E2 | 82.38% |
+| E3 | **88.10%** |
+| Individual-module average | 84.64% |
+| Action-only fusion | 86.67% |
+| Scalar fusion | **88.10%** |
+| Episode oracle | 93.81% |
+
+Scalar fusion improved success by $1.43$ percentage points over action-only fusion and by $3.46$ points over the individual average. It matched the best individual module, but did not exceed it.
+
+The episode oracle is important: if I select a successful member after observing the outcome, the ensemble reaches $93.81\%$. This is not a deployable policy, but it shows that the independently initialized modules contain complementary behavior that the learned fusion has not fully exploited.
+
+## Did the Scalars Become Self-Assessment Signals?
+
+I did not assume that high or low scalar values meant uncertainty. I measured both orientations after training and report orientation-free AUROC for predicting each module's first-action error.
+
+| Module | Orientation-Free Error AUROC | Observed Direction |
+| --- | ---: | --- |
+| E0 | 0.626 | lower scalar associated with error |
+| E1 | 0.655 | lower scalar associated with error |
+| E2 | **0.726** | lower scalar associated with error |
+| E3 | 0.506 | no meaningful separation |
+
+Three modules developed error-relevant scalar structure without direct error supervision. The fourth did not. The direction was not guaranteed in advance, and the result was not consistent enough to call the scalars calibrated uncertainty estimates.
+
+My current interpretation is that the scalar is a mixture of two possible roles:
+
+$$
+s_i
+\approx
+\text{partial action self-assessment}
++
+\text{low-dimensional communication code}.
+$$
+
+The present experiment shows evidence for useful emergent information, but does not yet cleanly separate those two roles.
+
+## Completion Efficiency
+
+On episodes where scalar fusion and an individual module both succeeded, scalar fusion used fewer environment steps than E0, E1, E2, and E3 by approximately $5.8\%$, $32.3\%$, $1.3\%$, and $1.6\%$, respectively. The large E1 difference came from avoiding several inefficient trajectories; against E2 and E3, most successful trajectories had identical lengths.
+
+This suggests that fusion mainly reduces some member-specific mistakes and long detours. It does not consistently discover shorter paths than a strong individual policy.
+
+## What I Can and Cannot Conclude
+
+The experiment supports three limited claims:
+
+1. Independently initialized policies provide exploitable behavioral diversity even when they learn from the same data.
+2. A one-dimensional label-free scalar can develop measurable information about its module's action error.
+3. The scalar can add a small improvement beyond fusion of discrete action proposals alone.
+
+It does **not** yet show that:
+
+- the scalar is a calibrated probability of failure,
+- every module learns the same scalar semantics,
+- scalar fusion reliably exceeds the strongest individual policy,
+- the additional computation of four full policies is justified for deployment.
+
+## Next Experiments
+
+- Repeat the experiment across multiple initialization and data seeds.
+- Test whether scalar semantics transfer to held-out task families and OOD environments.
+- Compare learned fusion against a parameter- and compute-matched larger single policy.
+- Intervene on, permute, or remove scalars at inference time to measure causal contribution.
+- Use leave-one-member-out analysis to estimate which proposal influenced each fused action.
+- Separate long-horizon rollout self-assessment from immediate imitation error.
+
+The broader goal is not merely to add another confidence head. It is to test whether a policy can learn a compact internal statement about the reliability of its own chosen behavior—and whether another decision process can use that statement without being given an explicit definition of uncertainty.
